@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PakCard FX & Tax Calculator</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+body{background:#f4f6f9;color:#1e293b;margin:0;padding:20px;display:flex;justify-content:center}
+.box{max-width:520px;width:100%;background:#fff;border-radius:14px;padding:24px;box-shadow:0 4px 20px rgba(0,0,0,.06);border:1px solid #e2e8f0}
+.tag{display:inline-block;background:#f0fdfa;color:#0f766e;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;border:1px solid #ccfbf1;margin-bottom:8px}
+h1{font-size:21px;margin:0 0 6px}
+.sub{font-size:13.5px;color:#64748b;margin:0 0 18px;line-height:1.4}
+.grp{margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.row{display:flex;gap:8px}
+input,select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;background:#fff}
+input:focus,select:focus{outline:none;border-color:#0f766e}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-weight:600;font-size:13.5px;text-align:center;color:#64748b;user-select:none}
+.btn.on{background:#0f766e;color:#fff;border-color:#0f766e}
+.note{font-size:12px;color:#64748b;margin-top:4px;display:flex;justify-content:space-between}
+.res{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-top:18px}
+.line{display:flex;justify-content:space-between;font-size:14px;margin-bottom:9px;color:#475569}
+.hr{height:1px;background:#e2e8f0;margin:10px 0}
+.tot{display:flex;justify-content:space-between;font-size:18px;font-weight:700;color:#115e59}
+.eff{font-size:12.5px;color:#64748b;text-align:right;margin-top:4px}
+.disc{font-size:11.5px;color:#64748b;margin-top:16px;line-height:1.45;border-top:1px solid #e2e8f0;padding-top:10px}
+</style>
+</head>
+<body>
+<div class="box">
+<span class="tag">Updated for Finance Act 2026 (TY 2026–27)</span>
+<h1>PakCard FX & Tax Calculator</h1>
+<p class="sub">Calculate the exact PKR deducted from your Pakistani bank or wallet card on international websites (Netflix, ChatGPT, Steam, Ads).</p>
+<div class="grp">
+<label>Transaction Amount & Currency</label>
+<div class="row">
+<select id="cur" style="max-width:105px"><option value="USD" selected>USD ($)</option><option value="GBP">GBP (£)</option><option value="EUR">EUR (€)</option><option value="AED">AED</option></select>
+<input type="number" id="amt" value="20" min="0" step="0.01">
+</div>
+</div>
+<div class="grp">
+<label>Exchange Rate (1 <span id="cLbl">USD</span> = PKR)</label>
+<input type="number" id="rate" value="278.50" step="0.01">
+<div class="note"><span id="st">Loading live rate...</span><a href="#" id="ref" style="color:#0f766e;text-decoration:none">Refresh Rate</a></div>
+</div>
+<div class="grp">
+<label>Card / Wallet Provider Preset</label>
+<select id="pre">
+<option value="sadapay">SadaPay Mastercard (6.0% or Rs. 55 + 6% SOC)</option>
+<option value="nayapay">NayaPay Visa ($0.25 Flat Fee + ~2.5% FX Settlement)</option>
+<option value="standard" selected>Standard Bank Estimate (~3.5% FX + Fee)</option>
+<option value="custom">Custom Markup % (Check Your Bank's SOC)</option>
+</select>
+</div>
+<div class="grp">
+<label>Bank / Card FX Spread (%)</label>
+<input type="number" id="fee" value="3.5" min="0" max="20" step="0.01">
+</div>
+<div class="grp">
+<label>FBR Active Taxpayer (ATL) Status — Section 236Y</label>
+<div class="btns">
+<div class="btn on" id="bF">Active Filer (0.5%)</div>
+<div class="btn" id="bN">Non-Filer (1.0%)</div>
+</div>
+</div>
+<div class="res">
+<div class="line"><span>Base Converted Amount</span><span id="oB">PKR 0.00</span></div>
+<div class="line"><span>Bank / Wallet FX Spread (<span id="oFp">3.50</span>%) + Flat Fee</span><span id="oF">PKR 0.00</span></div>
+<div class="line"><span>FBR Sec 236Y Advance Tax (<span id="oTp">0.5</span>%)</span><span id="oT">PKR 0.00</span></div>
+<div class="hr"></div>
+<div class="tot"><span>Total Deducted</span><span id="oTot">PKR 0.00</span></div>
+<div class="eff" id="oEff">Effective Rate: 1 USD = 0.00 PKR</div>
+</div>
+<p class="disc"><strong>Accuracy & Tax Note:</strong> Under Pakistan's Finance Act 2026 (Tax Year 2026–27), FBR Section 236Y withholding tax on foreign card payments is 0.5% for ATL filers and 1% for non-filers. SadaPay charges Rs. 55 + 6% up to Rs. 800, and 6% above Rs. 800. NayaPay charges USD 0.25 per international card transaction plus Visa FX settlement costs. Verify your exact bank Schedule of Charges (SOC) before large payments.</p>
+</div>
+<script>
+var filer=true,usdRef=278.50;
+var g=function(id){return document.getElementById(id)};
+function fmt(n){return 'PKR '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function calc(){
+  var a=parseFloat(g('amt').value)||0;
+  var r=parseFloat(g('rate').value)||0;
+  var fp=parseFloat(g('fee').value)||0;
+  var tp=filer?0.5:1.0;
+  var base=a*r,flat=0;
+  if(g('pre').value==='sadapay'&&base>0&&base<=800)flat=55;
+  else if(g('pre').value==='nayapay'&&a>0)flat=0.25*(g('cur').value==='USD'?r:usdRef);
+  var bFee=(base*(fp/100))+flat;
+  var sub=base+bFee;
+  var tax=sub*(tp/100);
+  var tot=sub+tax;
+  g('oB').textContent=fmt(base);
+  g('oFp').textContent=fp.toFixed(2);
+  g('oF').textContent=fmt(bFee);
+  g('oTp').textContent=tp.toFixed(1);
+  g('oT').textContent=fmt(tax);
+  g('oTot').textContent=fmt(tot);
+  g('oEff').textContent='Effective Rate: 1 '+g('cur').value+' = '+(a>0?(tot/a):0).toFixed(2)+' PKR';
+}
+async function getRate(){
+  var c=g('cur').value;
+  g('cLbl').textContent=c;
+  g('st').textContent='Loading live rate...';
+  try{
+    var host='https://er-api.com';
+    var res=await fetch('https://'+host+'/v6/latest/'+c);
+    var d=await res.json();
+    if(d&&d.rates&&d.rates.PKR){
+      g('rate').value=Number(d.rates.PKR).toFixed(2);
+      if(c==='USD')usdRef=Number(d.rates.PKR);
+      g('st').textContent='Live rate ('+(d.time_last_update_utc?d.time_last_update_utc.slice(0,16):'Today')+') — editable';
+      calc();
+    }
+  }catch(e){
+    g('st').textContent='Manual rate mode — editable';
+    calc();
+  }
+}
+g('bF').onclick=function(){filer=true;g('bF').classList.add('on');g('bN').classList.remove('on');calc()};
+g('bN').onclick=function(){filer=false;g('bN').classList.add('on');g('bF').classList.remove('on');calc()};
+g('pre').onchange=function(){
+  var v=g('pre').value;
+  if(v==='sadapay')g('fee').value='6.0';
+  else if(v==='nayapay')g('fee').value='2.5';
+  else if(v==='standard')g('fee').value='3.5';
+  calc();
+};
+g('fee').oninput=function(){g('pre').value='custom';calc()};
+g('cur').onchange=getRate;
+g('amt').oninput=calc;
+g('rate').oninput=calc;
+g('ref').onclick=function(e){e.preventDefault();getRate()};
+calc();
+getRate();
+</script>
+</body>
+</html>
