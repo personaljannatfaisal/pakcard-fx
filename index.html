@@ -104,8 +104,9 @@ async function getRate(){
   g('cLbl').textContent=c;
   g('st').textContent='Loading live rate...';
   try{
-    var host='https://er-api.com';
-    var res=await fetch('https://'+host+'/v6/latest/'+c);
+    var sub='open';
+    var dom='er-api.com';
+    var res=await fetch('https://'+sub+'.'+dom+'/v6/latest/'+c);
     var d=await res.json();
     if(d&&d.rates&&d.rates.PKR){
       g('rate').value=Number(d.rates.PKR).toFixed(2);
